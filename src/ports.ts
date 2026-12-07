@@ -387,9 +387,10 @@ export function checkPorts({files, read}: Repo): string[] {
 		} else if (posix.basename(file) === 'package.json') {
 			let scripts: Record<string, unknown>;
 			try {
-				scripts = JSON.parse(read(file)).scripts ?? {};
-			} catch {
-				continue;
+				scripts = JSON.parse(read(file))?.scripts ?? {};
+			} catch (error) {
+				// a check that cannot read the repository has not passed it
+				throw new Error(`${file}: ${(error as Error).message}`);
 			}
 			for (const [scriptName, script] of Object.entries(scripts)) {
 				if (typeof script !== 'string') continue;

@@ -164,7 +164,7 @@ export function checkPanes({files, read}: Repo): string[] {
 		} catch (error) {
 			throw new Error(`${file}: ${(error as Error).message}`);
 		}
-		packages.set(dir, manifest.scripts ?? {});
+		packages.set(dir, manifest?.scripts ?? {});
 	}
 	const label = (dir: string) => (dir === '' ? 'the root package' : dir);
 	const packageOf = (dir: string): string => {

@@ -1,6 +1,13 @@
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, realpathSync} from 'node:fs';
-import {isAbsolute, join, relative, resolve} from 'node:path';
+import {
+	basename,
+	dirname,
+	isAbsolute,
+	join,
+	relative,
+	resolve,
+} from 'node:path';
 
 /**
  * A repository as the checks see it: its tracked files (paths relative to the
@@ -10,23 +17,42 @@ export type Repo = {files: string[]; read: (file: string) => string};
 
 /**
  * The root of the git repository holding `cwd`, or undefined outside one.
- * Throws when git itself cannot be run.
+ * Throws when git cannot be run, or refuses for another reason (a
+ * `safe.directory` refusal, say), with git's own first line.
  */
 export function gitRoot(cwd: string): string | undefined {
-	try {
-		return realpathSync.native(
-			execFileSync('git', ['rev-parse', '--show-toplevel'], {
-				cwd,
-				encoding: 'utf8',
-				stdio: ['ignore', 'pipe', 'ignore'],
-			}).trim(),
-		);
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+	const done = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+		cwd,
+		encoding: 'utf8',
+	});
+	if (done.error) {
+		if ((done.error as NodeJS.ErrnoException).code === 'ENOENT')
 			throw new Error(
 				'git not found: templint reads the tracked files with it',
 			);
-		return undefined;
+		throw done.error;
+	}
+	if (done.status === 0) return realpathSync.native(done.stdout.trim());
+	if (/not a git repository/i.test(done.stderr)) return undefined;
+	const first = done.stderr.trim().split(/\r?\n/)[0] ?? '';
+	throw new Error(
+		`git rev-parse --show-toplevel: ${first || `exit ${done.status}`}`,
+	);
+}
+
+/** `path` with the symlinks of its longest existing part resolved. */
+function realpathOfExisting(path: string): string {
+	const rest: string[] = [];
+	let at = path;
+	for (;;) {
+		try {
+			return join(realpathSync.native(at), ...rest.reverse());
+		} catch {
+			const parent = dirname(at);
+			if (parent === at) return path;
+			rest.push(basename(at));
+			at = parent;
+		}
 	}
 }
 
@@ -40,7 +66,10 @@ export function fromRoot(
 	cwd: string,
 	path: string,
 ): string | undefined {
-	const absolute = resolve(realpathSync.native(cwd), path);
+	// the folders of the path resolved, not its last part: a tracked symlink
+	// is excluded by its own path
+	const given = resolve(realpathSync.native(cwd), path);
+	const absolute = join(realpathOfExisting(dirname(given)), basename(given));
 	const inside = relative(root, absolute);
 	if (inside === '' || inside.split(/[\\/]/)[0] === '..' || isAbsolute(inside))
 		return undefined;

@@ -4,6 +4,7 @@ import {
 	mkdtempSync,
 	realpathSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -205,9 +206,49 @@ describe('templint ports', () => {
 		expect(done.stderr).toBe('');
 		expect(done.status).toBe(0);
 	});
+
+	it.skipIf(process.platform === 'win32')(
+		'takes an absolute path through a symlinked folder',
+		() => {
+			const root = repo({...CLEAN, 'web/src/a.ts': 'env.A_PORT ?? 1;\n'});
+			const link = path.join(
+				realpathSync.native(mkdtempSync(path.join(tmpdir(), 'templint-link-'))),
+				'here',
+			);
+			made.push(path.dirname(link));
+			symlinkSync(root, link);
+			const done = templint(
+				link,
+				'ports',
+				'--exclude',
+				path.join(link, 'web/src'),
+			);
+			expect(done.stderr).toBe('');
+			expect(done.status).toBe(0);
+		},
+	);
+
+	it('keeps --exclude paths inside the repository', () => {
+		expect(templint(repo(CLEAN), 'ports', '--exclude', '.').status).toBe(2);
+	});
 });
 
 describe('a repository it cannot read', () => {
+	it('exits 2 from ports too, naming the file', () => {
+		const done = templint(
+			repo({'dev/ports.env': PORTS, 'web/package.json': '{nope'}),
+			'ports',
+		);
+		expect(done.status).toBe(2);
+		expect(done.stderr).toMatch(/^templint: cannot check: web\/package.json: /);
+	});
+
+	it('names the file of a package.json holding null', () => {
+		const done = templint(repo({'package.json': 'null', 'zellij.kdl': LAYOUT}));
+		expect(done.status).toBe(1);
+		expect(done.stderr).toContain('no script "web:dev" in the root package');
+	});
+
 	it('exits 2 naming the file, not 1 as if it had found problems', () => {
 		const done = templint(
 			repo({'package.json': '{nope', 'zellij.kdl': LAYOUT}),
