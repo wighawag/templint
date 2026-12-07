@@ -173,6 +173,28 @@ describe('templint ports', () => {
 			'svc/b.ts': 'env.B_PORT ?? 1;\n',
 		});
 		expect(templint(root, 'ports').status).toBe(1);
+		expect(
+			templint(
+				path.join(root, 'web'),
+				'ports',
+				'--exclude',
+				'src',
+				'--exclude',
+				'../svc/b.ts',
+			).status,
+			'paths from the current directory',
+		).toBe(0);
+		expect(
+			templint(
+				root,
+				'ports',
+				'--exclude',
+				path.join(root, 'web/src'),
+				'--exclude',
+				'svc',
+			).status,
+			'an absolute path',
+		).toBe(0);
 		const done = templint(
 			root,
 			'ports',
@@ -182,6 +204,18 @@ describe('templint ports', () => {
 		);
 		expect(done.stderr).toBe('');
 		expect(done.status).toBe(0);
+	});
+});
+
+describe('a repository it cannot read', () => {
+	it('exits 2 naming the file, not 1 as if it had found problems', () => {
+		const done = templint(
+			repo({'package.json': '{nope', 'zellij.kdl': LAYOUT}),
+			'panes',
+		);
+		expect(done.status).toBe(2);
+		expect(done.stderr).toMatch(/^templint: cannot check: package.json: /);
+		expect(done.stderr).not.toContain('    at ');
 	});
 });
 
@@ -206,6 +240,7 @@ describe('the command line', () => {
 			['--fast'],
 			['ports', '--exclude'],
 			['ports', 'panes'],
+			['--exclude', '..'],
 		]) {
 			const done = templint(root, ...args);
 			expect(done.status, args.join(' ')).toBe(2);

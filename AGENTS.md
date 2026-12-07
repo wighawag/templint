@@ -7,7 +7,7 @@
 - **Generic.** Nothing about one template or one tree of templates: a rule a particular repository needs is a command-line option (`--exclude`), not a path written in the code.
 - **No runtime dependencies.** Node built-ins only.
 - **Windows-safe.** Never spawn through a shell (`execFileSync('git', [...])`); build paths with `node:path`, and treat the tracked paths `git ls-files` gives as `/`-separated (`posix`).
-- **A check is a pure function** of `{files, read}` (`src/files.ts`'s `Repo`), so its tests run on fixtures; only `src/cli.ts` and `readRepo` touch the disk and git.
+- **A check is a pure function** of `{files, read}` (`src/files.ts`'s `Repo`), so its tests run on fixtures; only `src/cli.ts` and `src/files.ts` (`gitRoot`, `readRepo`, `fromRoot`) touch the disk and git.
 - **Messages are a contract**: one line per problem, starting with the file (and line). Change one only with its test.
 
 ## Checks

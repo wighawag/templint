@@ -1,6 +1,6 @@
 import {execFileSync} from 'node:child_process';
-import {existsSync, readFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {existsSync, readFileSync, realpathSync} from 'node:fs';
+import {isAbsolute, join, relative, resolve} from 'node:path';
 
 /**
  * A repository as the checks see it: its tracked files (paths relative to the
@@ -8,17 +8,43 @@ import {join} from 'node:path';
  */
 export type Repo = {files: string[]; read: (file: string) => string};
 
-/** The root of the git repository holding `cwd`, or undefined outside one. */
+/**
+ * The root of the git repository holding `cwd`, or undefined outside one.
+ * Throws when git itself cannot be run.
+ */
 export function gitRoot(cwd: string): string | undefined {
 	try {
-		return execFileSync('git', ['rev-parse', '--show-toplevel'], {
-			cwd,
-			encoding: 'utf8',
-			stdio: ['ignore', 'pipe', 'ignore'],
-		}).trim();
-	} catch {
+		return realpathSync.native(
+			execFileSync('git', ['rev-parse', '--show-toplevel'], {
+				cwd,
+				encoding: 'utf8',
+				stdio: ['ignore', 'pipe', 'ignore'],
+			}).trim(),
+		);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+			throw new Error(
+				'git not found: templint reads the tracked files with it',
+			);
 		return undefined;
 	}
+}
+
+/**
+ * A path given on the command line (relative to `cwd`, or absolute) as a path
+ * relative to the repository `root`, `/`-separated; undefined when it is
+ * outside the repository, or the repository itself.
+ */
+export function fromRoot(
+	root: string,
+	cwd: string,
+	path: string,
+): string | undefined {
+	const absolute = resolve(realpathSync.native(cwd), path);
+	const inside = relative(root, absolute);
+	if (inside === '' || inside.split(/[\\/]/)[0] === '..' || isAbsolute(inside))
+		return undefined;
+	return inside.replace(/\\/g, '/');
 }
 
 /**

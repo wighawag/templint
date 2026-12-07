@@ -148,8 +148,9 @@ export function panes(text: string): Pane[] {
 }
 
 /**
- * @param repo
- * @returns {string[]}
+ * The problems of `repo`'s panes, one line each. Throws, naming the file, on a
+ * `package.json` that is not JSON: a check that cannot read the repository has
+ * not passed it.
  */
 export function checkPanes({files, read}: Repo): string[] {
 	const packages = new Map<string, Record<string, string>>();
@@ -157,7 +158,13 @@ export function checkPanes({files, read}: Repo): string[] {
 		if (file !== 'package.json' && !file.endsWith('/package.json')) continue;
 		if (file.split('/').includes('node_modules')) continue;
 		const dir = posix.dirname(file) === '.' ? '' : posix.dirname(file);
-		packages.set(dir, JSON.parse(read(file)).scripts ?? {});
+		let manifest;
+		try {
+			manifest = JSON.parse(read(file));
+		} catch (error) {
+			throw new Error(`${file}: ${(error as Error).message}`);
+		}
+		packages.set(dir, manifest.scripts ?? {});
 	}
 	const label = (dir: string) => (dir === '' ? 'the root package' : dir);
 	const packageOf = (dir: string): string => {

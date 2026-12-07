@@ -140,7 +140,7 @@ export function parsePortsFile(content: string): {
 /**
  * A loopback or page-relative URL's port: `//:8545`, `localhost:5173`,
  * `127.0.0.1:8546`, `0.0.0.0:80`, `[::1]:7000`, and wait-on's `tcp:8545`.
- * Another host is not the dev stack (`ethereum.local:8545` is the LAN box).
+ * Another host is not the dev stack (`ethereum.local:8545`, a box on the network).
  */
 const LOOPBACK_URL_PORT =
 	/(?:\/\/|\blocalhost|\b127\.0\.0\.1|\b0\.0\.0\.0|\[::1\]|\btcp):([0-9]{1,5})(?![0-9])/g;

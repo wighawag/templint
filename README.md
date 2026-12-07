@@ -37,14 +37,14 @@ templint [ports | panes] [--exclude <path>]...
 ```
 
 - It checks the git repository holding the current directory, and only the files `git ls-files` lists.
-- `--exclude <path>` leaves a file, or a folder and everything under it, out of the checks. Repeatable.
-- Exit status: `0` every check passed (one line per check on stdout), `1` a check found problems (one line each on stderr), `2` nothing to check, not in a git repository, or a usage error.
+- `--exclude <path>` leaves a file, or a folder and everything under it, out of the checks: a path from the current directory, or absolute. Repeatable.
+- Exit status: `0` every check passed (one line per check on stdout), `1` a check found problems (one line each on stderr), `2` nothing to check, not in a git repository, a file it cannot read (a tracked `package.json` that is not JSON), or a usage error.
 
-As a library: `checkPorts`, `checkPanes` and `parsePortsFile` take `{files, read}` (the tracked paths and a reader), so a test can run them on fixtures.
+As a library: `checkPorts` and `checkPanes` take `{files, read}` (the tracked paths, `/`-separated, and a reader) and return the problem lines, so a test can run them on fixtures; `parsePortsFile` takes the text of a `dev/ports.env`.
 
 ## In a template's CI
 
-A step that runs only in the template's own repository, not in a project made from it, for example where a file only the template has exists:
+A step that runs only in the template's own repository, not in a project made from it: guard it on a file only the template's repository has (here `.offshoot-omissions`, which [offshoot](https://github.com/wighawag/offshoot) leaves out of the projects it makes):
 
 ```yaml
 - name: templint
