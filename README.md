@@ -3,7 +3,7 @@
 Checks that a project template keeps its dev stack conventions, so that a project started from it does too. It is the maintainer's tool: run it on the template's repository, in its CI or before a release, rather than adding it to the template's dependencies, where every project started from the template would carry it.
 
 ```sh
-pnpm dlx templint@0.1      # or npx templint@0.1, or a global install
+npx -y templint@0.1        # or a global install, or pnpm dlx (see below)
 ```
 
 ## The checks
@@ -49,8 +49,10 @@ A step that runs only in the template's own repository, not in a project made fr
 ```yaml
 - name: templint
   if: hashFiles('.offshoot-omissions') != ''
-  run: pnpm dlx templint@0.1
+  run: npx -y templint@0.1
 ```
+
+Inside a pnpm workspace, the first `pnpm dlx templint@<version>` of a version younger than pnpm's minimum release age adds it to the workspace's `minimumReleaseAgeExclude` (it edits `pnpm-workspace.yaml`); `npx -y templint@0.1`, or `pnpm dlx --config.minimum-release-age=0 templint@0.1`, leaves the checkout as it is.
 
 ## License
 
