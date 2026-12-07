@@ -24,6 +24,8 @@ export function gitRoot(cwd: string): string | undefined {
 	const done = spawnSync('git', ['rev-parse', '--show-toplevel'], {
 		cwd,
 		encoding: 'utf8',
+		// git's messages in English, so that its refusal can be read
+		env: {...process.env, LC_ALL: 'C'},
 	});
 	if (done.error) {
 		if ((done.error as NodeJS.ErrnoException).code === 'ENOENT')
@@ -36,7 +38,7 @@ export function gitRoot(cwd: string): string | undefined {
 	if (/not a git repository/i.test(done.stderr)) return undefined;
 	const first = done.stderr.trim().split(/\r?\n/)[0] ?? '';
 	throw new Error(
-		`git rev-parse --show-toplevel: ${first || `exit ${done.status}`}`,
+		`git rev-parse --show-toplevel: ${first || (done.signal ?? `exit ${done.status}`)}`,
 	);
 }
 

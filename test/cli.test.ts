@@ -130,6 +130,19 @@ describe('templint', () => {
 		expect(done.stderr).toContain('nothing to check');
 	});
 
+	it("exits 2 with git's own words when git refuses for another reason", () => {
+		const dir = realpathSync.native(
+			mkdtempSync(path.join(tmpdir(), 'templint-')),
+		);
+		made.push(dir);
+		writeFileSync(path.join(dir, '.git'), 'nope\n');
+		const done = templint(dir);
+		expect(done.status).toBe(2);
+		expect(done.stderr).toMatch(
+			/^templint: cannot check: git rev-parse --show-toplevel: fatal: /,
+		);
+	});
+
 	it('exits 2 outside a git repository', () => {
 		const dir = realpathSync.native(
 			mkdtempSync(path.join(tmpdir(), 'templint-')),
@@ -228,6 +241,16 @@ describe('templint ports', () => {
 		},
 	);
 
+	it('takes a path whose folders do not exist, which leaves out nothing', () => {
+		const root = repo({...CLEAN, 'web/src/a.ts': 'env.A_PORT ?? 1;\n'});
+		expect(
+			templint(root, 'ports', '--exclude', 'nope/deeper/x.ts').status,
+		).toBe(1);
+		expect(
+			templint(root, 'ports', '--exclude', path.join(root, 'nope/x')).status,
+		).toBe(1);
+	});
+
 	it('keeps --exclude paths inside the repository', () => {
 		expect(templint(repo(CLEAN), 'ports', '--exclude', '.').status).toBe(2);
 	});
@@ -243,8 +266,14 @@ describe('a repository it cannot read', () => {
 		expect(done.stderr).toMatch(/^templint: cannot check: web\/package.json: /);
 	});
 
-	it('names the file of a package.json holding null', () => {
-		const done = templint(repo({'package.json': 'null', 'zellij.kdl': LAYOUT}));
+	it('reads a package.json holding null as one with no scripts', () => {
+		const done = templint(
+			repo({
+				'dev/ports.env': PORTS,
+				'package.json': 'null',
+				'zellij.kdl': LAYOUT,
+			}),
+		);
 		expect(done.status).toBe(1);
 		expect(done.stderr).toContain('no script "web:dev" in the root package');
 	});

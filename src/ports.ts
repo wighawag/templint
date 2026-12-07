@@ -235,7 +235,8 @@ function isServiceCode(file: string): boolean {
 }
 
 /**
- * Check a repository.
+ * Check a repository. Throws, naming the file, on a `package.json` that is not
+ * JSON: a check that cannot read the repository has not passed it.
  * @param repo the tracked
  *   files (paths relative to the root, `/`-separated) and a reader for them
  * @returns the problems, one line each; empty when it holds
@@ -387,7 +388,8 @@ export function checkPorts({files, read}: Repo): string[] {
 		} else if (posix.basename(file) === 'package.json') {
 			let scripts: Record<string, unknown>;
 			try {
-				scripts = JSON.parse(read(file))?.scripts ?? {};
+				const parsed = JSON.parse(read(file))?.scripts;
+				scripts = typeof parsed === 'object' && parsed !== null ? parsed : {};
 			} catch (error) {
 				// a check that cannot read the repository has not passed it
 				throw new Error(`${file}: ${(error as Error).message}`);
